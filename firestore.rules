@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ok() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function me() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+    function mine(d) { return me().dept == 'الكل' || d.dept == me().dept; }
+    match /admins/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
+    match /emp/{id} {
+      allow read: if ok() && mine(resource.data);
+      allow create: if ok() && mine(request.resource.data);
+      allow update: if ok() && mine(resource.data) && mine(request.resource.data);
+    }
+    match /att/{id} {
+      allow read: if ok() && mine(resource.data);
+      allow create: if ok() && mine(request.resource.data);
+      allow update: if ok() && mine(resource.data) && mine(request.resource.data);
+    }
+    match /cfg/{id} {
+      allow read: if ok();
+      allow write: if ok() && me().dept == 'الكل';
+    }
+  }
+}
