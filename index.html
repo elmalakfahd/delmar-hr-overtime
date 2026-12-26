@@ -1,89 +1,304 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Welcome to Firebase Hosting</title>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مجموعة دلمار الصناعية – الحضور</title>
+<meta name="claude:search" content="تطبيق عربي لتسجيل الحضور والانصراف والإجازات والغياب للموظفين بنظام الورديات، مع تقرير إضافي كل 15 يوم. Attendance, shifts, leave and overtime tracker.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#14646e">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--mut:#667;--line:#d9dde4;--acc:#14646e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12161c;--card:#1b212a;--fg:#e8ebf0;--mut:#9aa3b0;--line:#333c49;--acc:#2b8c98;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12161c;--card:#1b212a;--fg:#e8ebf0;--mut:#9aa3b0;--line:#333c49;--acc:#2b8c98;color-scheme:dark}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:15px system-ui,Tahoma,sans-serif}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button{cursor:pointer}button.on,button.go{background:var(--acc);color:#fff}
+nav,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.wrap{overflow-x:auto;background:var(--card);border-radius:8px}
+table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:right}
+textarea{width:100%;box-sizing:border-box;min-height:110px}p{color:var(--mut)}
+.po{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}.card p{margin:4px 0}.card button{min-width:44px;margin-inline-end:4px}[hidden]{display:none!important}
+@media print{
+:root,:root:not([data-theme=light]),:root[data-theme=dark]{--bg:#fff;--card:#fff;--fg:#000;--line:#777;color-scheme:light}
+body>h2,nav,.bar,#msg,#bye,#login,textarea,.all{display:none!important}
+.po{display:block}.wrap{overflow:visible}table{white-space:normal;font-size:12px}
+}
+</style>
+</head>
+<body>
+<img src="logo.png" alt="شعار مجموعة دلمار الصناعية" style="display:block;margin:0 auto;height:130px;border-radius:8px">
+<h2>مجموعة دلمار الصناعية – الحضور والإضافي</h2>
+<div id="login" class="bar" hidden><input id="em" type="email" placeholder="البريد الإلكتروني"><input id="pw" type="password" placeholder="كلمة المرور"><button id="go" class="go">دخول</button></div>
+<button id="bye" hidden>خروج</button>
+<nav id="nav"></nav>
+<p id="msg">جارٍ التحميل…</p>
+<main id="view"></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,props={},...kids)=>{const e=Object.assign(document.createElement(t),props);e.append(...kids);return e};
+const TABS=['تسجيل سريع','الحضور اليومي','تقرير 15 يوم','الموظفين','الورديات'];
+const ST=['حضور','غياب','سنوية','مرضية','عارضة','بدون أجر','راحة','عمل يوم راحة/عطلة'];
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const now=()=>pad(new Date().getHours())+':'+pad(new Date().getMinutes());
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+let me={dept:''},dept='الكل',sel=new Set(),bulk={st:'',sh:'',in:'',out:''},db,tab=0,day=iso(new Date()),month=day.slice(0,7),half=+day.slice(8)>15?2:1;
+let emps={},att={},shifts=[{n:'أساسي',s:'08:00',e:'16:00'},{n:'مسائي',s:'16:00',e:'00:00'},{n:'ليلي',s:'00:00',e:'08:00'},{n:'12 ظهراً',s:'12:00',e:'20:00'}];
 
-    <!-- update the version number as needed -->
-    <script defer src="/__/firebase/13.5.1/firebase-app-compat.js"></script>
-    <!-- include only the Firebase features as you need -->
-    <script defer src="/__/firebase/13.5.1/firebase-auth-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-database-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-firestore-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-functions-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-messaging-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-storage-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-analytics-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-remote-config-compat.js"></script>
-    <script defer src="/__/firebase/13.5.1/firebase-performance-compat.js"></script>
-    <!-- 
-      initialize the SDK after all desired features are loaded, set useEmulator to false
-      to avoid connecting the SDK to running emulators.
-    -->
-    <script defer src="/__/firebase/init.js?useEmulator=true"></script>
-
-    <style media="screen">
-      body { background: #ECEFF1; color: rgba(0,0,0,0.87); font-family: Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
-      #message { background: white; max-width: 360px; margin: 100px auto 16px; padding: 32px 24px; border-radius: 3px; }
-      #message h2 { color: #ffa100; font-weight: bold; font-size: 16px; margin: 0 0 8px; }
-      #message h1 { font-size: 22px; font-weight: 300; color: rgba(0,0,0,0.6); margin: 0 0 16px;}
-      #message p { line-height: 140%; margin: 16px 0 24px; font-size: 14px; }
-      #message a { display: block; text-align: center; background: #039be5; text-transform: uppercase; text-decoration: none; color: white; padding: 16px; border-radius: 4px; }
-      #message, #message a { box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24); }
-      #load { color: rgba(0,0,0,0.4); text-align: center; font-size: 13px; }
-      @media (max-width: 600px) {
-        body, #message { margin-top: 0; background: white; box-shadow: none; }
-        body { border-top: 16px solid #ffa100; }
-      }
-    </style>
-  </head>
-  <body>
-    <div id="message">
-      <h2>Welcome</h2>
-      <h1>Firebase Hosting Setup Complete</h1>
-      <p>You're seeing this because you've successfully setup Firebase Hosting. Now it's time to go build something extraordinary!</p>
-      <a target="_blank" href="https://firebase.google.com/docs/hosting/">Open Hosting Documentation</a>
-    </div>
-    <p id="load">Firebase SDK Loading&hellip;</p>
-
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const loadEl = document.querySelector('#load');
-        // // 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥
-        // // The Firebase SDK is initialized and available here!
-        //
-        // firebase.auth().onAuthStateChanged(user => { });
-        // firebase.database().ref('/path/to/ref').on('value', snapshot => { });
-        // firebase.firestore().doc('/foo/bar').get().then(() => { });
-        // firebase.functions().httpsCallable('yourFunction')().then(() => { });
-        // firebase.messaging().requestPermission().then(() => { });
-        // firebase.storage().ref('/path/to/ref').getDownloadURL().then(() => { });
-        // firebase.analytics(); // call to activate
-        // firebase.analytics().logEvent('tutorial_completed');
-        // firebase.performance(); // call to activate
-        //
-        // // 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥
-
-        try {
-          let app = firebase.app();
-          let features = [
-            'auth', 
-            'database', 
-            'firestore',
-            'functions',
-            'messaging', 
-            'storage', 
-            'analytics', 
-            'remoteConfig',
-            'performance',
-          ].filter(feature => typeof app[feature] === 'function');
-          loadEl.textContent = `Firebase SDK loaded with ${features.join(', ')}`;
-        } catch (e) {
-          console.error(e);
-          loadEl.textContent = 'Error loading the Firebase SDK, check the console.';
-        }
+function save(path,data){
+  $('msg').textContent='في انتظار المزامنة…';db.doc(path).set(data).then(()=>$('msg').textContent='تم الحفظ')
+  .catch(()=>$('msg').textContent='لم يتم الحفظ، تأكد من الاتصال والصلاحية ثم أعد المحاولة');
+}
+function ot(r){
+  if(!r.in||!r.out)return 0;
+  const i=mins(r.in);let o=mins(r.out);if(o<=i)o+=1440;
+  if(r.st===ST[7])return o-i;
+  if(r.st!==ST[0])return 0;
+  const s=mins(r.s);let e=mins(r.e);if(e<=s)e+=1440;
+  return Math.max(0,o-Math.max(e,i));
+}
+const hrs=m=>(m/60).toFixed(2);
+const dp=p=>p.dept||'المكبس';
+const list=()=>Object.values(emps).filter(p=>dept==='الكل'||dp(p)===dept).sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
+function table(head,rows){
+  return el('div',{className:'wrap'},el('table',{},el('tr',{},...head.map(h=>el('th',{textContent:h}))),...rows.map(r=>el('tr',{},...r.map(c=>el('td',{},c))))));
+}
+function select(opts,val,fn){
+  const s=el('select',{},...opts.map(o=>el('option',{textContent:o,value:o})));
+  s.value=val;s.onchange=()=>fn(s.value);return s;
+}
+let find='',holiday=false,other='';
+const clock=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
+const isOff=()=>holiday||new Date(day+'T12:00').getDay()===5;
+function record(p){
+  const def=shifts.find(x=>x.n===p.shift)||shifts[0];
+  return {...(att[day+'_'+p.id]||{d:day,emp:p.id,sh:def.n,s:def.s,e:def.e,st:'',in:'',out:''}),dept:dp(p)};
+}
+function mark(who,val){
+  who.forEach(p=>{
+    const r=record(p),id=day+'_'+p.id;
+    if(typeof val==='string')Object.assign(r,{st:val,in:'',out:''});
+    else if(isOff()){
+      if(val===0)Object.assign(r,{st:ST[6],in:'',out:''});
+      else Object.assign(r,{st:ST[7],in:r.s,out:clock(mins(r.s)+val*60)});
+    }else{
+      const s=mins(r.s);let e=mins(r.e);if(e<=s)e+=1440;
+      Object.assign(r,{st:ST[0],in:r.in||r.s,out:clock(e+val*60)});
+    }
+    att[id]=r;save('att/'+id,r);
+  });
+  sel.clear();render();
+}
+const valid=n=>n>0&&n<=16;
+function acts(who){
+  const go=val=>{const w=who();if(!w.length)return $('msg').textContent='حدد موظفاً واحداً على الأقل';mark(w,val)};
+  const b=(t,val)=>el('button',{textContent:t,onclick:()=>go(val)});
+  const num=el('input',{type:'number',min:0.5,max:16,step:0.5,placeholder:'ساعات',style:'width:70px',onchange:()=>{if(valid(+num.value))go(+num.value)}});
+  const leave=select(['إجازة…',...ST.slice(2,6)],'إجازة…',x=>{if(x!=='إجازة…')go(x)});
+  return el('span',{},b('0',0),b('4',4),b('8',8),num,b('غياب',ST[1]),leave);
+}
+function quick(v){
+  const off=isOff();
+  v.append(el('div',{className:'bar'},
+    el('input',{type:'date',value:day,onchange:e=>{if(e.target.value){day=e.target.value;holiday=false;sel.clear();render()}}}),
+    el('label',{},el('input',{type:'checkbox',checked:holiday,onchange:e=>{holiday=e.target.checked;render()}}),' عطلة رسمية'),
+    el('button',{className:'go',textContent:'الكل حضور',disabled:off,onclick:()=>{
+      const w=list().filter(p=>!att[day+'_'+p.id]?.st);
+      mark(w,0);$('msg').textContent='تم تسجيل '+w.length+'، عدّل الغائبين وأصحاب الإضافي';}})));
+  if(off)v.append(el('p',{textContent:'يوم راحة أو عطلة: اختر ساعات من اشتغلوا فقط.'}));
+  const rows=[];
+  const filter=()=>rows.forEach(([p,row])=>row.hidden=!(p.code+' '+p.name).toLowerCase().includes(find.toLowerCase()));
+  v.append(el('input',{type:'search',placeholder:'بحث بالاسم أو الكود',value:find,oninput:e=>{find=e.target.value;filter()}}),
+    el('div',{className:'bar'},'للمحددين:',acts(()=>list().filter(p=>sel.has(p.id)))));
+  list().forEach(p=>{
+    const r=att[day+'_'+p.id];
+    const info=!r?.st?'لم يسجل':r.st===ST[0]||r.st===ST[7]?r.st+' – إضافي '+hrs(ot(r)):r.st;
+    const row=el('div',{className:'card'},
+      el('label',{},el('input',{type:'checkbox',checked:sel.has(p.id),onchange:e=>e.target.checked?sel.add(p.id):sel.delete(p.id)}),' '+p.code+' – '+p.name),
+      el('p',{textContent:info}),acts(()=>[p]));
+    rows.push([p,row]);v.append(row);
+  });
+  filter();
+}
+function daily(v){
+  const d=el('input',{type:'date',value:day,onchange:e=>{if(e.target.value){day=e.target.value;render()}}});
+  v.append(el('div',{className:'bar'},d));
+  const inp=k=>el('input',{type:'time',value:bulk[k],onchange:e=>bulk[k]=e.target.value});
+  v.append(el('div',{className:'bar'},
+    el('button',{textContent:'تحديد الكل / إلغاء',onclick:()=>{const all=list();const full=all.every(p=>sel.has(p.id));sel=new Set(full?[]:all.map(p=>p.id));render()}}),
+    'الحالة',select(['',...ST],bulk.st,x=>bulk.st=x),'الوردية',select(['',...shifts.map(x=>x.n)],bulk.sh,x=>bulk.sh=x),
+    'حضور',inp('in'),'انصراف',inp('out'),
+    el('button',{className:'go',textContent:'تطبيق على المحددين',onclick:()=>{
+      const who=list().filter(p=>sel.has(p.id));
+      if(!who.length)return $('msg').textContent='حدد موظفاً واحداً على الأقل';
+      const fri=new Date(day+'T12:00').getDay()===5;
+      who.forEach(p=>{
+        const id=day+'_'+p.id,def=shifts.find(x=>x.n===p.shift)||shifts[0];
+        const r={...(att[id]||{d:day,emp:p.id,sh:def.n,s:def.s,e:def.e,st:'',in:'',out:''}),dept:dp(p)};
+        const x=shifts.find(y=>y.n===bulk.sh);if(x)Object.assign(r,{sh:x.n,s:x.s,e:x.e});
+        if(bulk.in)r.in=bulk.in;if(bulk.out)r.out=bulk.out;
+        if(bulk.st)r.st=bulk.st;else if(bulk.in||bulk.out)r.st=r.st||(fri?ST[7]:ST[0]);
+        if(bulk.st&&bulk.st!==ST[0]&&bulk.st!==ST[7])r.in=r.out='';
+        att[id]=r;save('att/'+id,r);
       });
-    </script>
-  </body>
+      sel.clear();render();
+    }})));
+  v.append(table(['تحديد','الكود','الاسم','الوردية','الحالة','حضور','انصراف','إضافي (س)'],list().map(p=>{
+    const id=day+'_'+p.id;
+    const def=shifts.find(x=>x.n===p.shift)||shifts[0];
+    const r=att[id]||{d:day,emp:p.id,sh:def.n,s:def.s,e:def.e,st:'',in:'',out:''};
+    const work=new Date(day+'T12:00').getDay()===5?ST[7]:ST[0];
+    const put=ch=>{att[id]={...r,...ch,dept:dp(p)};save('att/'+id,att[id]);render()};
+    const time=k=>el('span',{},
+      el('input',{type:'time',value:r[k],onchange:e=>put({[k]:e.target.value,st:r.st||work})}),
+      el('button',{className:'go',textContent:k==='in'?'حضور':'انصراف',onclick:()=>{
+        if(r[k])return $('msg').textContent='مسجل بالفعل، عدّل الوقت من الخانة';
+        put({[k]:now(),st:r.st||work})}}));
+    const names=shifts.map(x=>x.n);if(!names.includes(r.sh))names.push(r.sh);
+    return [el('input',{type:'checkbox',checked:sel.has(p.id),onchange:e=>e.target.checked?sel.add(p.id):sel.delete(p.id)}),p.code,p.name,
+      select(names,r.sh,n=>{const x=shifts.find(y=>y.n===n);if(x)put({sh:n,s:x.s,e:x.e})}),
+      select(['',...ST],r.st,st=>put({st})),time('in'),time('out'),hrs(ot(r))];
+  })));
+}
+function otData(from,to){
+  const sum=[],det=[];
+  list().forEach(p=>{
+    const rs=Object.values(att).filter(r=>r.emp===p.id&&r.d>=from&&r.d<=to&&ot(r)>0).sort((a,b)=>a.d.localeCompare(b.d));
+    if(!rs.length)return;
+    let normal=0,rest=0,days=0;
+    rs.forEach(r=>{
+      const off=r.st===ST[7];
+      if(off){rest+=ot(r);days++}else normal+=ot(r);
+      det.push([r.d,p.code,p.name,r.in,r.out,off?'راحة/عطلة':'يوم عمل',hrs(ot(r))]);
+    });
+    sum.push([p.code,p.name,hrs(normal),hrs(rest),hrs(normal+rest),days]);
+  });
+  return {sum,det};
+}
+function sheet(from,to){
+  const {sum,det}=otData(from,to);
+  const last=new Date(+month.slice(0,4),+month.slice(5),0).getDate();
+  return el('section',{},
+    el('img',{src:'logo.png',className:'po',style:'height:110px;margin:0 auto'}),
+    el('h3',{textContent:'مجموعة دلمار الصناعية – تقرير الإضافي – '+(dept==='الكل'?'كل الأقسام':'قسم '+dept)+' – من '+from+' إلى '+(half===1?to:month+'-'+last)}),
+    table(['الكود','الاسم','إضافي أيام العمل','ساعات الراحة/العطلة','إجمالي الإضافي','أيام راحة بديلة'],sum),
+    el('h3',{textContent:'التفاصيل اليومية'}),
+    table(['التاريخ','الكود','الاسم','حضور','انصراف','النوع','ساعات فعلية'],det),
+    el('p',{className:'po',textContent:'المشرف: ____________      مدير القسم: ____________      الإدارة: ____________'}));
+}
+function report(v){
+  const from=month+(half===1?'-01':'-16'),to=month+(half===1?'-15':'-31');
+  const head=['الكود','الاسم','أيام الحضور',...ST.slice(1,6),'ساعات الإضافي'];
+  const rows=list().map(p=>{
+    const rs=Object.values(att).filter(r=>r.emp===p.id&&r.d>=from&&r.d<=to);
+    const n=s=>rs.filter(r=>r.st===s).length;
+    return [p.code,p.name,n(ST[0])+n(ST[7]),...ST.slice(1,6).map(n),hrs(rs.reduce((a,r)=>a+ot(r),0))];
+  });
+  const out=el('textarea',{readOnly:true,hidden:true});
+  v.append(el('div',{className:'bar'},
+    el('input',{type:'month',value:month,onchange:e=>{if(e.target.value){month=e.target.value;render()}}}),
+    select(['1 – 15','16 – آخر الشهر'],half===1?'1 – 15':'16 – آخر الشهر',x=>{half=x==='1 – 15'?1:2;render()}),
+    el('button',{className:'go',textContent:'نسخ إلى Excel',onclick:()=>{
+      out.value=[head,...rows].map(r=>r.join('\t')).join('\n');out.hidden=false;out.select();
+      try{navigator.clipboard.writeText(out.value).then(()=>$('msg').textContent='تم النسخ، الصقه في Excel').catch(()=>{})}catch(e){}
+    }}),el('button',{className:'go',textContent:'تنزيل Excel',onclick:()=>{
+      const {sum,det}=otData(from,to),wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
+      const add=(name,data)=>{const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=data[0].map((_,i)=>({wch:i===1||i===2?28:16}));XLSX.utils.book_append_sheet(wb,ws,name)};
+      add('ملخص الإضافي',[['الكود','الاسم','إضافي أيام العمل','ساعات الراحة/العطلة','إجمالي الإضافي','أيام راحة بديلة'],...sum.map(r=>r.map((c,i)=>i>1?+c:c))]);
+      add('التفاصيل اليومية',[['التاريخ','الكود','الاسم','حضور','انصراف','النوع','ساعات فعلية'],...det.map(r=>r.map((c,i)=>i===6?+c:c))]);
+      add('الحضور والإجازات',[head,...rows.map(r=>r.map((c,i)=>i>1?+c:c))]);
+      XLSX.writeFile(wb,'إضافي_'+month+'_'+half+'.xlsx');
+    }}),el('button',{className:'go',textContent:'طباعة تقرير الإضافي',onclick:()=>print()})),
+    el('div',{className:'all'},table(head,rows)),out,sheet(from,to));
+}
+function addRows(rows){
+    let n=0;
+    rows.forEach(row=>{
+      const [code,name,job='',shift='',bal='',dep='']=row.map(x=>String(x??'').trim());
+      if(!code||!name||code==='الكود')return;
+      const id=encodeURIComponent(code).replace(/\./g,'_');
+      emps[id]={id,code,name,job,shift,bal,dept:me.dept!=='الكل'?me.dept:dep||(dept!=='الكل'?dept:'المكبس')};save('emp/'+id,emps[id]);n++;
+    });
+    render();$('msg').textContent='جارٍ حفظ '+n+' موظف';
+}
+function people(v){
+  const file=el('input',{type:'file',accept:'.xlsx,.xls,.csv',onchange:async e=>{
+    try{
+      const f=e.target.files[0];
+      const wb=f.name.toLowerCase().endsWith('.csv')?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());
+      addRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}));
+    }catch(x){$('msg').textContent='تعذر قراءة الملف'}
+  }});
+  v.append(el('div',{className:'bar'},'استيراد ملف Excel:',file));
+  let target=shifts[0].n;
+  v.append(el('div',{className:'bar'},'نقل المحددين إلى وردية',select(shifts.map(x=>x.n),target,x=>target=x),
+    el('button',{className:'go',textContent:'نقل',onclick:()=>{
+      const who=list().filter(p=>sel.has(p.id));
+      if(!who.length)return $('msg').textContent='حدد موظفاً واحداً على الأقل';
+      who.forEach(p=>{emps[p.id]={...p,shift:target};save('emp/'+p.id,emps[p.id])});
+      sel.clear();render();
+    }})));
+
+  const box=el('textarea',{placeholder:'الصق من Excel: الكود، الاسم، الوظيفة، الوردية، رصيد الإجازات، القسم (موظف في كل سطر)'});
+  v.append(box,el('div',{className:'bar'},el('button',{className:'go',textContent:'إضافة / تحديث',onclick:()=>{
+    addRows(box.value.split('\n').map(l=>l.split(/\t|,|،/)));
+  }})));
+  const year=day.slice(0,4);
+  v.append(table(['تحديد','الكود','الاسم','القسم','الوظيفة','الوردية','رصيد سنوي متبقي'],list().map(p=>[el('input',{type:'checkbox',checked:sel.has(p.id),onchange:e=>e.target.checked?sel.add(p.id):sel.delete(p.id)}),p.code,p.name,dp(p),p.job,p.shift,
+    p.bal===''?'—':String(+p.bal-Object.values(att).filter(r=>r.emp===p.id&&(r.st===ST[2]||r.st===ST[4])&&r.d.startsWith(year)).length)])));
+}
+function plan(v){
+  if(me.dept!=='الكل')return v.append(el('p',{textContent:'تعديل الورديات للأدمن فقط.'}));
+  const box=el('textarea',{value:shifts.map(x=>[x.n,x.s,x.e].join(',')).join('\n')});
+  v.append(el('p',{textContent:'سطر لكل وردية: الاسم,البداية,النهاية (بنظام 24 ساعة). السطر الأول هو الافتراضي. السجلات المحفوظة لا تتغير.'}),box,
+  el('button',{className:'go',textContent:'حفظ الورديات',onclick:()=>{
+    const l=box.value.split('\n').filter(x=>x.trim()).map(x=>{const [n,s,e]=x.split(/,|،/).map(y=>y.trim());return{n,s,e}});
+    const ok=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!l.length||!l.every(x=>x.n&&ok.test(x.s)&&ok.test(x.e)))return $('msg').textContent='راجع الصيغة، مثال: أساسي,08:00,16:00';
+    shifts=l;save('cfg/shifts',{list:l});
+  }}));
+}
+function render(){
+  $('nav').replaceChildren(...TABS.map((t,i)=>el('button',{textContent:t,className:i===tab?'on':'',onclick:()=>{tab=i;sel.clear();render()}})));
+  const v=$('view');v.replaceChildren();
+  if(me.dept==='الكل')v.append(el('div',{className:'bar'},'القسم',select(['الكل',...new Set(Object.values(emps).map(dp))],dept,x=>{dept=x;sel.clear();render()})));[quick,daily,report,people,plan][tab](v);
+}
+firebase.initializeApp(firebaseConfig);
+db=firebase.firestore();
+db.enablePersistence().catch(()=>{});
+const auth=firebase.auth();
+let stops=[];
+$('go').onclick=()=>auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)
+  .catch(()=>$('msg').textContent='تعذر الدخول، راجع البريد وكلمة المرور والاتصال');
+$('bye').onclick=()=>auth.signOut().then(()=>location.reload());
+auth.onAuthStateChanged(async u=>{
+  stops.forEach(f=>f());stops=[];
+  $('login').hidden=!!u;$('bye').hidden=!u;
+  if(!u){$('msg').textContent='سجّل الدخول';return}
+  $('msg').textContent='جارٍ التحميل…';
+  const ready=new Set();
+  const fail=()=>$('msg').textContent='هذا الحساب غير مصرح له. UID: '+u.uid;
+  try{me=(await db.doc('admins/'+u.uid).get()).data()}catch(e){me=null}
+  if(!me||!me.dept)return fail();
+  dept=me.dept;
+  const own=n=>me.dept==='الكل'?db.collection(n):db.collection(n).where('dept','==',me.dept);
+  const got=k=>{ready.add(k);if(ready.size<3)return;$('msg').textContent='';
+    const a=document.activeElement;if(!a||!$('view').contains(a)||a.tagName==='BUTTON')render()};
+  stops=[
+    own('emp').onSnapshot(q=>{emps={};q.docs.forEach(d=>{const x=d.data();emps[x.id]=x});got(1)},fail),
+    own('att').onSnapshot(q=>{att={};q.docs.forEach(d=>{const x=d.data();att[x.d+'_'+x.emp]=x});got(2)},fail),
+    db.collection('cfg').onSnapshot(q=>{q.docs.forEach(d=>{const x=d.data();if(x.list)shifts=x.list});got(3)},fail)
+  ];
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
 </html>
